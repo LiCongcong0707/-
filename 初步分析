@@ -1,0 +1,40 @@
+#变异检测并经群体过滤后得到flitervcf
+#-------1、去除contigs上的内容，保留chr内容并创建索引-----
+bcftools view -r Chr01,Chr02,Chr03,Chr04,Chr05,Chr06,Chr07,Chr08,Chr09,Chr10,Chr11,Chr12,Chr13,Chr14,Chr15,Chr16,Chr17,Chr18,Chr19,Chr20,Chr21,Chr22,Chr23,Chr24,Chr25,Chr26,Chr27,Chr28,Chr29 \
+pop_filter.indel.vcf.gz -O z -o pop_filter.indel.chr.vcf.gz
+
+bcftools index -t pop_filter.indel.chr.vcf.gz
+#--------2、vcf——>plink----
+plink --vcf pop_filter.snp.chr.vcf.gz --double-id --allow-extra-chr --chr-set 50 --geno 0.2 --maf 0.05 --snps-only just-acgt --make-bed -out result/pop
+#各个参数注释
+--double-id           如果 VCF 里只有样本 ID，没有家系信息，PLINK 会要求 FID（家系 ID）和 IID（个体 ID），这个选项会把样本 ID 复制到 FID 和 IID，避免报错。
+--allow-extra-chr     默认人类染色体模式，该参数允许非标准染色体（避免因染色体编号不在默认集合而报错）。
+--chr-set 50          指定允许的最大染色体编号范围，避免报错 Invalid chromosome code。
+--geno 0.2            去除缺失率 >20% 的变异位点。控制数据质量，去掉测不到的 SNP。
+--maf 0.05            去除次要等位基因频率（Minor Allele Frequency） <5% 的位点。剔除稀有变异，避免对 PCA/Admixture 结果造成噪音。
+--snps-only just-acgt 只保留 A/C/G/T 四种等位基因的 SNP，去掉其他符号（N、结构变异）。
+--biallelic-only strict 只保留二等位 SNP（丢掉多等位 SNP）。
+--make-bed             输出 PLINK 二进制文件（.bed/.bim/.fam），后续分析更快。
+--out result/pop       输出前缀。
+
+----------3、LD剔除---
+plink --chr-set 50 --allow-extra-chr --bfile result/pop --indep-pairwise 50 5 0.2 --out result/pop_prune
+--bfile result/pop    输入 PLINK 二进制文件。
+--indep-pairwise 50 5 0.2  LD 剔除的核心参数：
+    50 → 窗口大小（50 kb 范围内考虑 LD）
+    5 → 步长（每次向前滑动 5 个 SNP）
+    0.2 → r² 阈值（LD 相关性 >0.2 的 SNP 会被剔除）
+    目的是去除高度相关的 SNP，避免 PCA/Admixture 因 LD 偏差而扭曲。
+结果：生成 pop_prune.in（保留 SNP 列表） 和 pop_prune.out（剔除的 SNP）
+
+plink --chr-set 50 --allow-extra-chr --bfile result/pop  --extract result/pop_prune.prune.in --make-bed --out result/pop_ld
+--extract result/pop_prune.prune.in  只保留 LD 过滤后通过的 SNP
+--make-bed --out result/pop_ld       输出
+
+----------4、pca分析
+plink --chr-set 50 --allow-extra-chr --bfile result/pop_ld  --pca 10 --out result/pop_pca
+
+
+
+
+
