@@ -35,6 +35,20 @@ plink --chr-set 50 --allow-extra-chr --bfile result/pop  --extract result/pop_pr
 plink --chr-set 50 --allow-extra-chr --bfile result/pop_ld  --pca 10 --out result/pop_pca
 
 
+----------5、admixture
+ for K in {2..10}; do     echo "[INFO] Running ADMIXTURE for K=${K}";     admixture --cv=10 -j12 result/pop_ld.bed $K | tee result/pop_ld.${K}.log; done
+使用prong可视化
+ pong -m filemap.txt -i ind2pop.txt -n pop_names.txt
+
+
+
+--------命名snp
+bcftools annotate -x ID -I +'%CHROM:%POS:%REF:%ALT' gwas_filtered.vcf.gz -Oz -o gwas_filtered.withID.vcf.gz
+
+-------GWAS----
+plink   --bfile gwas_data   --chr-set 50   --allow-extra-chr --allow-no-sex  --logistic   --pheno gwas_phenotypes.txt   --mpheno 2  --1 --covar gwas_pca_covariates.txt   --covar-number 1,2,3   --out mydata
+
+
 
 
 
